@@ -1,0 +1,38 @@
+# Local full-stack environment: PostgreSQL + FastAPI + Next.js
+# Usage: cp .env.example backend/.env  (edit values), then `docker compose up --build`
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: formpilot
+      POSTGRES_USER: formpilot
+      POSTGRES_PASSWORD: formpilot_local_only
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U formpilot"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://formpilot:formpilot_local_only@db:5432/formpilot
+      STORAGE_DIR: /app/storage
+    volumes: [uploads:/app/storage]
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args: { BACKEND_URL: http://backend:8000 }
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
+  uploads:
